@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  clippy:
+    name: Clippy
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      # Pinned by commit; the tag is beside it. actions/checkout v5.0.0
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Prepare verified BCPack format tables
+        shell: pwsh
+        run: ./Initialize-FormatTables.ps1
+      # The version and components pinned in rust-toolchain.toml.
+      - run: rustup toolchain install
+      # Swatinem/rust-cache v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Clippy, diagnostics build
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+  test-default:
+    name: Default tests
+    needs: clippy
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Prepare verified BCPack format tables
+        shell: pwsh
+        run: ./Initialize-FormatTables.ps1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      # Includes xtask's repository_passes_policy, the asset-policy check.
+      # The runner has no graphics card. Tests that reach the software adapter report themselves ignored, with a
+      # printed reason, when VICTORY_TESTS_ALLOW_SOFTWARE_SKIP=1 (set here and nowhere else): a desk without the
+      # variable still fails loudly on WARP, and a real card still runs every test.
+      - name: Tests
+        env:
+          VICTORY_TESTS_ALLOW_SOFTWARE_SKIP: "1"
+      # The runner has no card, so these tests make their devices on Microsoft's software
+      # renderer, whose shader compiler has crashed the test program (access violation in
+      # d3d10warp) when several tests used it at once. One test at a time has not shown it.
+      - name: Tests, without victory-gpu
+        run: cargo test --workspace --locked --exclude victory-gpu
+      - name: Tests, victory-gpu (one at a time)
+        run: cargo test -p victory-gpu --locked -- --test-threads=1
+
+  test-diagnostics:
+    name: Diagnostics tests
+    needs: clippy
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Prepare verified BCPack format tables
+        shell: pwsh
+        run: ./Initialize-FormatTables.ps1
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --workspace --all-features --locked -- --test-threads=1
+
+  # The crates that do not need Windows (the shader translator, formats,
+  # PE reader, cache, config, title formats and the asset-policy check),
+  # on Linux: fast feedback for translator work, and a way to run these
+  # tests without a Windows machine. GPU and validator tests stay on the
+  # Windows job (they are compiled out here).
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PORTABLE: >-
+        -p victory-core -p victory-pe -p victory-pipeline -p victory-shader
+        -p victory-formats -p victory-game -p xtask
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy $PORTABLE --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test $PORTABLE --locked
+
+  check:
+    needs: [clippy, test-default, test-diagnostics, portable]
+    if: always()
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Require all jobs to pass
+        run: |
+          if ('${{ needs.clippy.result }}' -ne 'success' -or
+              '${{ needs.test-default.result }}' -ne 'success' -or
+              '${{ needs.test-diagnostics.result }}' -ne 'success' -or
+              '${{ needs.portable.result }}' -ne 'success') {
+            exit 1
+          }
