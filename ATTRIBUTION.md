@@ -130,6 +130,13 @@ original down.
 - Fallback heaps when the card's memory is short, bindless refresh scope,
   the pareto-residency Windows build notes (its docs live in
   [docs/README-coolfox.md](docs/README-coolfox.md)).
+- Its kernel round-2, which the merge had left with the family's
+  `kernel.rs` kept, and which issue #1 on the published copy traced to an
+  early crash: the title's own argv (`__p___argc`/`__p___argv`, so the
+  CRT does not read ours), `rpcrt4.dll`'s GUID calls (`UuidCreate`,
+  `UuidFromString`, refused whole otherwise), the thread-priority clamp
+  (`SetThreadPriority`; `VICTORY_TITLE_PRIORITIES=0` as the title sets
+  them), and the null-safe title buffers in `GetModuleFileName`.
 - Its AMD-safe parts (two-plane compose, TablePlan, the barrier fix) came
   in first through 7900XTX's eval merge; the residency, fallback-heaps and
   XMA-refill switches are gated off by default, as upstream had them.

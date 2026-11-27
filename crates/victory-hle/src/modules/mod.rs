@@ -19,7 +19,6 @@ pub mod dstorage;
 #[cfg(windows)]
 pub mod fidelityfx;
 #[cfg(windows)]
-
 pub mod dualsense;
 pub mod files;
 pub mod gameinput;
@@ -30,6 +29,7 @@ pub mod lifecycle;
 pub mod media;
 #[cfg(windows)]
 pub mod net;
+pub mod rpcrt4;
 pub mod speech;
 pub mod storage;
 pub mod xasync;
@@ -70,6 +70,11 @@ pub(crate) fn all() -> Vec<HleModule> {
     all.push(lifecycle::module());
     #[cfg(windows)]
     all.push(net::module());
+    // rpcrt4: the GUID calls only; the runtime itself stays refused (its own
+    // ws2_32 imports would give the title a network path outside net).
+    // From cool_fox, whose module the merge had dropped with the family's
+    // kernel.rs kept.
+    all.push(rpcrt4::module());
     #[cfg(windows)]
     all.push(xmem::module());
     #[cfg(windows)]

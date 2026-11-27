@@ -32,6 +32,10 @@ pub mod descriptor;
 pub mod device;
 #[cfg(windows)]
 mod drvwatch;
+// shot records and replays frames: everything it reads (`crate::capture`,
+// `HostList::shot_mark`/`shot_block`) is `diagnostics`-only, so the plain
+// build does not compile the module at all.
+#[cfg(all(windows, feature = "diagnostics"))]
 mod shot;
 mod queue2;
 mod plaincopy;

@@ -1475,7 +1475,6 @@ pub(crate) fn wrote_own(page: usize, others: &[usize]) -> (u64, u64) {
 
 /// The asking that last found the 64 KiB page numbered `page` written (0:
 /// never). Read only, for `crate::backreads`.
-#[cfg(feature = "diagnostics")]
 pub(crate) fn stamp(page: usize) -> u64 {
     journal().written.get(&page).copied().unwrap_or(0)
 }

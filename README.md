@@ -108,7 +108,10 @@ the resolved configuration). The main ones:
 - **cool_fox (codec-d)**: NVIDIA Wave32 lowering ported in full, RTX 5090
   fidelity (smooth movie-plane uploads, XMA audio fixes), 32 GB RAM
   residency budgets and the pareto-residency build, the Series S two-plane
-  black-screen fix, speculative staging scoped to bindless heaps.
+  black-screen fix, speculative staging scoped to bindless heaps; the
+  kernel round-2 (the title's own argv, `rpcrt4`'s GUID calls, the
+  thread-priority clamp, null-safe `GetModuleFileName` buffers) after
+  issue #1.
 - **fxceless**: DRED in two cheap forms, constant buffer views capped at
   64 KiB, fills under 256 bytes copied in place, light refresh answered by
   lock-free bits, card buffers, WARP device caching, `VICTORY_D3D12_DEBUG`;
