@@ -220,6 +220,11 @@ fn current(dir: &Path) -> std::io::Result<Option<Version>> {
                 tracing::debug!(dir = %entry.path().display(), %e, "an unfinished save version stays for now");
             }
         } else if let Some(n) = file.strip_prefix('v').and_then(|n| n.parse::<u64>().ok()) {
+            // The highest number any entry carries, readable or not: the
+            // next commit goes above it (the merge lost this line once;
+            // every save then committed as v1 and the game kept loading
+            // the old container).
+            highest = highest.max(n);
             committed.push(n);
         }
     }

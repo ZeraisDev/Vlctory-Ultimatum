@@ -1685,11 +1685,12 @@ impl State {
         self.index = view.copied().unwrap_or_default();
     }
 
-    /// Render targets and depth, set on the host list at once, unless it has
-    /// the same ones already: the title sets the same targets again and
-    /// again, each time a host view per target and a call of the driver
-    /// (25,662 times in a frame of another fork). `VICTORY_BIND_CACHE=0`
-    /// sets them every time.
+    /// Render targets and depth, set on the host list at once, every time
+    /// the title names them: it sets the same targets again and again, each
+    /// time a host view per target and a call of the driver (25,662 times
+    /// in a frame of another fork). The family's `VICTORY_BIND_CACHE`,
+    /// which skipped the call when the targets were the same, is not in the
+    /// sources this tree integrated; see the backlog in ATTRIBUTION.md.
     pub(crate) fn set_targets(&mut self, list: &HostList, handles: &[u64], depth: u64) {
         let Some(host) = crate::host::host() else {
             return;
@@ -5781,7 +5782,7 @@ fn staging_budget_per_frame(vram_budget: Option<u64>) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{bake_named, staging_budget_per_frame, BAKE_CONSTANT_INDICES, BAKE_RECORD_INDICES};
+    use super::staging_budget_per_frame;
 
     #[test]
     fn staging_budget_scales_with_vram_budget() {

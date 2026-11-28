@@ -62,10 +62,9 @@ including tests.
 ### avatarmanz/VIctory-7900XTX (the family core)
 - Per-slot descriptor locks (the single heap lock cost 5.6 % of recording
   threads' time), raw view twins, dynamic slots, view heap limit probing.
-- The same render targets are not set again (`VICTORY_BIND_CACHE`), a
-  pipeline a list binds again is not kept and named again, roots copied into
-  scratch, a root constant buffer not 256-byte aligned copied once per list
-  (from Belobug 84ea9c12 / 92d353f8 by romainhedouin).
+- A pipeline a list binds again is not kept and named again, roots copied
+  into scratch, a root constant buffer not 256-byte aligned copied once
+  per list (from Belobug 84ea9c12 / 92d353f8 by romainhedouin).
 - Heaps' records copied as bytes and compared on several threads; pages read
   once; empty slots left alone.
 - The shader `VICTORY_SHADER_OPT` passes, scalar buffer loads four dwords
@@ -89,9 +88,24 @@ including tests.
 - The process's, PC's and card's memory at a device removal; a line a second
   with the card's peak use; what Present answered.
 - The heap sync serialised by one `SYNCING` mutex at a time.
+- Round 2: the texture pass on its own thread (`VICTORY_HEAP_WORKER`),
+  a draw's stages sharing the tables they make afresh
+  (`VICTORY_TABLE_STAGES`), the card's copies synced in batches
+  (`VICTORY_CARD_SYNC_BATCH`), notes about unmapped blocks kept until
+  told (`VICTORY_ABSENT_MS`, `VICTORY_ABSENT_ONCE`), the 64-thread hash
+  made opt-in (`VICTORY_CARD_HASH_WIDE`), changed card copies from a list
+  (`VICTORY_CARD_CHANGED_LIST`) and the changed-run walk
+  (`VICTORY_CHANGED_RUNS`).
 - `victory translate --warm <file>` warm-from-list (kept as
   `translate::warm_file`), `VICTORY_VIEW_LIMIT`, `VICTORY_HOST_WAVE`
   translation-time switches.
+- Staged, in the tree as whole modules whose present- and submit-path
+  calls did not survive the family merge (see the backlog): the corner
+  box of fxceless's own with its machine-load meters (`fpsbox`, `stats`,
+  the card meter feeding both boxes), the picture's frame-rate readout
+  (`readout`, `VICTORY_FPS`), the second queue, and the plain-copy and
+  copy-back instruments. This tree's corner box is the family's
+  diagnostics panel; the frame rate is in the window caption.
 
 ### uiliannn/VItoriaBr
 - POPS pixel shaders lowered as rasterizer-ordered UAVs (fxceless #215) and
@@ -151,7 +165,9 @@ original down.
 - `victory-play` and `victory-warm` helper binaries, the Windows setup
   scripts, `BENCHMARK.md`, the offline pipeline warm-up
   (`victory_gpu::pipeline::warm`).
-- The two-line debug HUD (`VICTORY_DEBUG_HUD`).
+- The two-line debug HUD (`VICTORY_DEBUG_HUD`) — staged: the module is in
+  and compiles, its caption call was lost with the family merge (see the
+  backlog).
 
 ## Coherence decisions
 
@@ -186,12 +202,13 @@ coherent base above, not copying blindly.
   `VICTORY_MERGE_ON_CARD` (9ceb7e7), `VICTORY_TEXTURE_IDLE_MS`. These
   rework `resource.rs`/`texture.rs`/`draw.rs`/`shadow.rs` together; the
   formats-side detiling from the same series (081a89d) *is* in.
-- **fxceless**: `VICTORY_STEP_INDEX` (84c5dc0), `VICTORY_ABSENT_MS`
-  (6d20eed), `VICTORY_ABSENT_ONCE` (44bff61), the draw-side wiring of
+- **fxceless**: `VICTORY_STEP_INDEX` (84c5dc0), the draw-side wiring of
   `VICTORY_INDIRECT_GATHER` windows (fxceless `085ee7c` era),
-  `VICTORY_STAGING_POOL`. (`VICTORY_CARD_HASH_WIDE`,
-  `VICTORY_CARD_CHANGED_LIST` and `VICTORY_MERGE_RUNS` are in now —
-  round 2.)
+  `VICTORY_STAGING_POOL`, `VICTORY_HEAP_LOCKS` (5d659e0: the fork's
+  rebase onto trustno1-coder/VIctory-NVIDIA dropped it, and this tree
+  follows the rebase; its sibling switch for the shared tables is in).
+  The fork's older runs and logs call the changed-run walk that is in now
+  `VICTORY_MERGE_RUNS`.
 - **Belobug**: the ambient light that follows the sky by default and reads
   `VICTORY_AMBIENT_FILE` (e48eb83, 705a2d0, 4f62c2a), the least level of
   detail a view may hold / `VICTORY_LOD_CLAMP` (5d7bd16), the placed-texture
@@ -199,7 +216,7 @@ coherent base above, not copying blindly.
   pipeline shader dumps (`VICTORY_DUMP_REFUSED`, c28201f),
   `VICTORY_HOIST_CLAMPS` (ccab973), `VICTORY_SHADER_HASHES` (2f3c4b2),
   `VICTORY_KEEP_RETIRED` (eedd372), `VICTORY_SNAP`, `VICTORY_AROUND`,
-  `VICTORY_HAIR`, `VICTORY_ACCC`, `VICTORY_VIEW_GUARD`, clean-up passes over
+  `VICTORY_HAIR`, `VICTORY_ACCC`, clean-up passes over
   translated shaders (ae75a66), the screen probes' ray program left out
   without rays (6986a57). (The RX 9070 XT line's magenta filter, VRAM
   eviction, keep-shown guard and compiler VEH are in now — round 2.)
@@ -209,6 +226,21 @@ coherent base above, not copying blindly.
   `VICTORY_PARALLEL_PRELUDES`, `VICTORY_SHALLOW_WATER_SHADER`,
   `VICTORY_NULL_MAGENTA`. (Its external hooks for `fidelityfx` are in
   now — round 2.)
+- **7900XTX**: the render-target bind cache its README calls
+  `VICTORY_BIND_CACHE` — none of the family sources this tree integrated
+  reads the switch (the fxceless rebase lineage they came through sets the
+  targets on every `OMSetRenderTargets`); see `State::set_targets`.
+- **The staged instruments of the fork union**: whole modules that are in
+  the tree, compile, and are not wired — fxceless's corner box (`fpsbox`
+  with `stats`; the card meter is wired and feeds the frame line), the
+  frame-rate readout drawn into the picture and the two-line window HUD
+  (`readout`, `debug_hud`), the second queue (`queue2`; its frame line
+  runs), the plain-copy and copy-back instruments (`plaincopy`,
+  `backreads`), the driver watch (`drvwatch`) and the dispatch spread
+  (`spread`). Their call sites lived in host and present paths the family
+  core replaced; porting them means adapting each call, not copying.
+  Their dead-code warnings are allowed in `victory-gpu` (and only there)
+  until each is wired or taken out.
 - **Upstream's newest gpu-crate rewrites** noted under Coherence decisions,
   where the family side was kept instead.
 

@@ -3,6 +3,11 @@
 Logs of short diagnostics runs on the test machine (Windows 11, Intel i7-14700KF, NVIDIA RTX 4070
 12 GB, 32 GB RAM), for people who want to suggest changes from real numbers.
 
+They are a record of the trees they were made on: each names the commit and the switches of the
+build it ran, which are that build's own and not necessarily this tree's (the forks renamed and
+replaced several; this tree's switches are in [README.md](../README.md) and each fork's record in
+[docs/](../docs)).
+
 They are scrubbed before they are put here: the Windows user and machine names, folders, the
 title's folder, file, product and pack names, its title id, the names the title asked the network
 for, the title's own output lines, and the title's own shader and program names are replaced by placeholders (`<title folder>`,

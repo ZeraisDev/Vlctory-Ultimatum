@@ -232,7 +232,7 @@ impl GraphicsState {
         for (to, &from) in targets.RTFormats[..n].iter_mut().zip(bound) {
             *to = DXGI_FORMAT(from as i32);
         }
-        let mut state = GraphicsState {
+        GraphicsState {
         // (Ours keeps the title's blend and turns it off for integer
         // targets when the host pipeline is built (`host_blend`), so the
         // new targets take effect there.)
@@ -248,8 +248,7 @@ impl GraphicsState {
             targets,
             depth_format: self.depth_format,
             samples: self.samples,
-        };
-        state
+        }
     }
 
     /// Takes in one subobject of a stream: its type, then its data at +4

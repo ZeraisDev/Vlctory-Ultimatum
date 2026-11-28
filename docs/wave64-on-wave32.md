@@ -151,11 +151,12 @@ assume. These tests are hand-assembled GFX10 programs instead (as in
   the integrated GPU of Ryzen 7000 desktop CPUs), as the reference;
 - in the split form on a 32-lane adapter (NVIDIA),
 
-then compared buffer for buffer. `emit::host::Host::on(name)` and
-`VICTORY_ADAPTER=<part of the adapter's name>` pick the adapter;
-`emit::tests::each_adapter_gets_what_it_runs` checks every adapter in the
-machine (on a Ryzen 7800X3D with an RTX 5070: the Radeon reports 32-64 and
-takes `WaveSize(64)`, the NVIDIA reports 32-32).
+then compared buffer for buffer. `emit::host::Host::new(warp)` (or
+`VICTORY_WARP=1`) and `VICTORY_D3D12_ADAPTER=<index or part of the
+adapter's name>` pick the adapter; `emit::host`'s
+`an_explicit_adapter_matches_an_index_or_name` checks the matching (on a
+Ryzen 7800X3D with an RTX 5070: the Radeon reports 32-64 and takes
+`WaveSize(64)`, the NVIDIA reports 32-32).
 
 ## Steps
 

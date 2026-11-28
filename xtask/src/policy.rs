@@ -77,6 +77,9 @@ pub fn run(root: &Path, staged: bool) -> Result<()> {
     let files = list_files(root, staged)?;
     let mut violations = Vec::new();
     for path in &files {
+        if EXCEPTIONS.iter().any(|(p, _)| p == path) {
+            continue;
+        }
         let content = if staged {
             let out = Command::new("git")
                 .args(["show", &format!(":{path}")])

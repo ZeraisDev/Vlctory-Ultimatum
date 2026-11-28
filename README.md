@@ -75,8 +75,12 @@ Everything the forks tuned stays opt-in through `VICTORY_*` environment
 variables (see each fork's README for its own list; `victory config` shows
 the resolved configuration). The main ones:
 
-- `VICTORY_FPS` — show the frame rate and frame time (Belobug)
-- `VICTORY_DEBUG_HUD` — the two-line performance HUD (DexNom)
+- The frame rate and frame time show in the window's caption every second;
+  `VICTORY_PANEL` (diagnostics builds; F3 shows and hides it) puts the
+  run's numbers on the picture itself. Belobug's `VICTORY_FPS` readout and
+  DexNom's two-line `VICTORY_DEBUG_HUD` are staged: whole modules whose
+  present-path calls were lost with the family merge (see ATTRIBUTION.md's
+  backlog)
 - `VICTORY_PORT_CONSTANTS`, `VICTORY_PORT_DESCRIPTORS` — the 7900XTX
   renderer patches: the title's constants heap read in place, descriptor
   stores patched to report what they write (off while tested)
@@ -116,9 +120,8 @@ the resolved configuration). The main ones:
   64 KiB, fills under 256 bytes copied in place, light refresh answered by
   lock-free bits, card buffers, WARP device caching, `VICTORY_D3D12_DEBUG`;
   newly: the texture pass on its own thread (+40 % world frames at the
-  boat), diagnostics runs 300-309, the load figures in the corner box,
-  `VICTORY_HEAP_WORKER`, `VICTORY_TABLE_STAGES`, `VICTORY_HEAP_LOCKS`,
-  `VICTORY_CARD_SYNC_BATCH`.
+  boat), diagnostics runs 300-309, `VICTORY_HEAP_WORKER`,
+  `VICTORY_TABLE_STAGES`, `VICTORY_CARD_SYNC_BATCH`.
 - **VItoriaBr**: POPS pixel shaders as rasterizer-ordered views,
   `v_permlane16` lane fixes, FP16 wave64 reductions on wave32 hardware,
   partial mip-tail detiling (`Layout::bytes_from`), the 2-line HUD lineage,

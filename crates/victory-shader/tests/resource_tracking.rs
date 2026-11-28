@@ -3,7 +3,7 @@ use std::time::Instant;
 
 use victory_shader::ir::{self, Program, Reg};
 use victory_shader::resource::{Address, MEMORY, track};
-use victory_shader::{HwStage, RootParam, RootType};
+use victory_shader::{HwStage, RootParam, RootType, ShaderError};
 
 const TABLE: RootParam = RootParam {
     root: RootType::Table,
@@ -134,16 +134,29 @@ fn shared_sum_with_two_dynamic_terms_stays_opaque() {
             ),
         ]
     );
-    // Not from a root parameter: title memory.
+    // Not from a root parameter: title memory, in a compute program (the
+    // ray-tracing structure builder and the programs that walk its
+    // structures). A pixel shader that computes such an address is
+    // refused instead: only compute falls back to [`MEMORY`], so its
+    // lowering never has to guess at a guest address a root parameter
+    // does not give.
     let memory = Address {
         param: MEMORY,
         offset: 0,
         dynamic: None,
     };
     assert_eq!(
-        track(&program, &[], HwStage::Ps, None).unwrap().scalar,
+        track(&program, &[], HwStage::Cs, None).unwrap().scalar,
         [((0, 3), memory), ((0, 4), memory)]
     );
+    match track(&program, &[], HwStage::Ps, None) {
+        Err(ShaderError::Unsupported { what, .. }) => {
+            assert_eq!(what, "an address not from a root parameter");
+        }
+        otherwise => panic!(
+            "a pixel shader's unrooted address is refused, not {otherwise:?}"
+        ),
+    }
 }
 
 // cargo test -p victory-shader --release --test resource_tracking \

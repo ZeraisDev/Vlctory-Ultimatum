@@ -6,6 +6,16 @@
 //! every command arrives here as a call, to be run on host D3D12. The
 //! title's GPU addresses are CPU addresses (console memory is unified).
 //!
+//! The fork union carries staged work whose call sites did not survive
+//! the family merge: whole modules that are complete but unwired (fxceless's
+//! corner box and its meters, the second queue, the plain-copy, copy-back
+//! and driver-watch instruments, the dispatch spread, the picture's
+//! frame-rate readout, the two-line HUD), listed with their switches in
+//! ATTRIBUTION.md's backlog. They are dead code until each is wired, and
+//! their warnings are allowed here — only here in the workspace — so the
+//! rest of the tree keeps telling when something falls out of use.
+#![allow(dead_code)]
+
 //! [`device`] is the device object titles create, [`dxgi`] its adapter side,
 //! [`resource`] heaps and resources, [`fence`] fences, [`queue`] command
 //! queues, [`list`] command allocators and lists, [`descriptor`]
@@ -41,6 +51,15 @@ mod queue2;
 mod plaincopy;
 mod cardmeter;
 mod backreads;
+// Staged: readout (Belobug's frame-rate text drawn into the picture) and
+// debug_hud (DexNom's two-line window HUD) came over as whole files whose
+// present-path call sites were lost with the family merge; they compile
+// (checked here, unlike files no module names) and wait for their wiring —
+// see ATTRIBUTION.md's backlog.
+#[cfg(windows)]
+mod readout;
+#[cfg(windows)]
+mod debug_hud;
 #[cfg(windows)]
 mod fpsbox;
 #[cfg(windows)]

@@ -841,7 +841,9 @@ pub(crate) fn recent_levels() -> Vec<u8> {
     levels.iter().copied().collect()
 }
 
+// The tests sit above later items; moving them would only churn lines.
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod tests {
     #[test]
     fn crc_matches_the_png_check_value() {

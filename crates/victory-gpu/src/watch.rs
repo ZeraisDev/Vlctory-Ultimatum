@@ -870,8 +870,7 @@ pub(crate) fn writes(start: usize, end: usize, guarded: bool) -> Option<(u64, Ve
 /// leaves clean get their bits and none is asked (the phase of `alt`
 /// without); 2, a range whose blocks all have their bit is answered from
 /// the journal.
-fn writes_as(start: usize, end: usize, guarded: bool, light_ask: u8) -> Option<(u64, Vec<(usize, u64)>)> {
-    use windows_sys::Win32::System::Memory::GetWriteWatch;
+fn writes_as(start: usize, end: usize, guarded: bool, _light_ask: u8) -> Option<(u64, Vec<(usize, u64)>)> {
     const WRITE_WATCH_FLAG_RESET: u32 = 1;
     let (first, last) = (start / PAGE, end.div_ceil(PAGE));
     let of = |j: &Journal| -> Vec<(usize, u64)> { j.written.range(first..last).map(|(&p, &w)| (p, w)).collect() };
@@ -2028,7 +2027,7 @@ fn guard(start: usize, end: usize) -> Option<Vec<usize>> {
 /// [`guard`] at the moment `now` ([`guard_ms`]). `keep`: for how many
 /// milliseconds a block Windows said is uncommitted is not asked about
 /// again ([`absent_once`]); 0: it is asked about at every asking.
-fn guard_at(start: usize, end: usize, now: u64, keep: u64) -> Option<Vec<usize>> {
+fn guard_at(start: usize, end: usize, _now: u64, _keep: u64) -> Option<Vec<usize>> {
     // A range whose first block the guards hold already (read-only by our
     // hand, or noted absent) is a view: no question to Windows. The
     // question walks the page tables to the end of the pages that share the

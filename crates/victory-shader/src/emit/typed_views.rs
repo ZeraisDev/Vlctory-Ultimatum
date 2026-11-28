@@ -21,7 +21,7 @@ impl<'a> Lower<'a> {
         let Source::Loaded { load, first } = src else { return false };
         let Some(address) = self.scalar.get(load) else { return false };
         let Some(root) = self.x.native.layout.get(address.param) else { return false };
-        if root.root != RootType::Table || address.dynamic.is_some() || address.offset.is_multiple_of(4) == false {
+        if root.root != RootType::Table || address.dynamic.is_some() || !address.offset.is_multiple_of(4) {
             return false;
         }
         self.uint_srvs.contains(&(root.slot, address.offset / 4 + u32::from(*first), kind))

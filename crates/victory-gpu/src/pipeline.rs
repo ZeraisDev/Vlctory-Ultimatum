@@ -860,7 +860,9 @@ pub(crate) fn frame_log_counts() -> (u64, u64) {
     (library::MADE.load(Relaxed), library::LOADED.load(Relaxed))
 }
 
+// The tests sit above later items; moving them would only churn lines.
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod tests {
     #[cfg(all(windows, feature = "diagnostics"))]
     #[test]
@@ -1017,9 +1019,7 @@ pub(crate) fn host_pipeline_for<'a>(this: This, bound: &host::TargetFormats) -> 
 pub(crate) static WALKS_HELD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// Whether a dispatch with the title's pipeline `this` is held back
-/// because its program walks ray-tracing structures nothing has built
-
-/// (their targets are not cleared by us): the picture has to be looked at.
+/// because its program walks ray-tracing structures nothing has built.
 #[cfg(windows)]
 pub(crate) fn walk_held(this: This) -> bool {
     static ON: OnceLock<bool> = OnceLock::new();

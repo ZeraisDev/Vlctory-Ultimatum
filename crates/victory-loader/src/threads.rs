@@ -12,6 +12,10 @@ use std::time::{Duration, Instant};
 
 use crate::{DLL_PROCESS_DETACH, LoadedImage};
 
+// Staged: the crash reporter of the fxceless line named the faulting
+// thread with this; that caller did not survive the family merge (see
+// ATTRIBUTION.md's backlog), the helper stays for its return.
+#[allow(dead_code)]
 pub(crate) fn thread_name(thread: windows_sys::Win32::Foundation::HANDLE) -> String {
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::System::Threading::GetThreadDescription;

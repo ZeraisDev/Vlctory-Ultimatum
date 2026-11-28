@@ -44,7 +44,7 @@ pub fn record<R>(
         out = Some(f(&host.list));
         // What `f` bound (heaps, root signatures, pipeline) is replaced
         // before the list's next draw or dispatch.
-        state.replay(&host.clone());
+        state.replay(host);
     });
     out
 }

@@ -1310,7 +1310,9 @@ pub(crate) fn tick() {
     }
 }
 
+// The tests sit above later items; moving them would only churn lines.
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 pub(crate) mod tests {
     use super::*;
 
@@ -1535,9 +1537,6 @@ struct Own {
 
 /// host refused the view (not asked again).
 static OWN: Mutex<Option<std::collections::HashMap<usize, Option<Own>>>> = Mutex::new(None);
-
-/// Stores `bytes` at title address `at` through a view of our own
-/// ([`back_own`]), if `[at, at + bytes.len())` lies in one 64 KiB page of
 
 pub(crate) fn back_own() -> bool {
     /// 0 off, 1 on, 2 in turn.
