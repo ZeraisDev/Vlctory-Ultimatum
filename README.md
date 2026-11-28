@@ -34,6 +34,13 @@ process, and this project supplies the Xbox/GDK platform underneath and
 translates the console's data and shaders (D3D12.X / GFX10 → D3D12 / DXIL).
 See [docs/architecture.md](docs/architecture.md).
 
+The **Mac version** runs the same layer on macOS with Apple's Metal under it
+— the direct path the community Mac ports of the same title approximate with
+CrossOver, Rosetta 2 and D3DMetal: the console's shaders recompile to MSL
+(`emit::metal`), and the host device, window and present are Metal's own.
+See [docs/macos-port.md](docs/macos-port.md) for the design, the build and
+the ledger.
+
 ## Status
 
 Work in progress, like every fork it builds on. On the machines the forks
@@ -50,7 +57,19 @@ tested.
 
 ## Building
 
-Windows 10/11 x64, Rust (MSVC toolchain, see `rust-toolchain.toml`):
+Windows 10/11 x64, Rust (MSVC toolchain, see `rust-toolchain.toml`). One-time
+step before the first build — fetch the BCPack format tables, which the asset
+policy keeps out of git ([docs/asset-policy.md](docs/asset-policy.md)); a
+source zip of this tree already carries them:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Initialize-FormatTables.ps1
+```
+
+`Setup.cmd` runs the same script, so its setup covers it. Without the tables
+the build stops in `victory-formats` with a message naming this step
+(`victory-formats`'s `build.rs` checks for the file, the way
+`Initialize-FormatTables.ps1` hash-verifies it).
 
 ```powershell
 cargo build --release
@@ -68,6 +87,10 @@ built alongside `victory`.
 
 On Linux, `cargo check --target x86_64-pc-windows-gnu` type-checks the whole
 workspace (that is how this tree is verified without a Windows host).
+
+On macOS, `cargo build --release` builds the Mac version (the Metal host,
+the macOS loader and the MSL emitter path); `cargo xtask ci` type-checks it
+for both Apple targets as CI does. See [docs/macos-port.md](docs/macos-port.md).
 
 ## The knobs
 
@@ -146,10 +169,12 @@ the list of identified-but-not-yet-ported work, is in
 
 - `crates/victory-loader` — PE loading, crash handling, console instruction
   decoding
-- `crates/victory-gpu` — D3D12.X on host D3D12: resources, descriptors,
-  command lists, pipelines, textures, the debug HUD
+- `crates/victory-gpu` — D3D12.X on host D3D12 (Windows) or on Metal
+  (`metal`, the Mac version): resources, descriptors, command lists,
+  pipelines, textures, the debug HUD
 - `crates/victory-shader` — GFX10 → DXIL recompiler (IR, lowering, emission,
-  BVH intersection tests)
+  BVH intersection tests); `emit::metal`, its GFX10 → MSL emitter for the
+  Mac version
 - `crates/victory-hle` — the Xbox system API surface (kernel, files, audio,
   input, storage, UI)
 - `crates/victory-formats`, `crates/victory-game`, `crates/victory-pe`,

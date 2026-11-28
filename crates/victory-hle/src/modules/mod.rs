@@ -20,11 +20,18 @@ pub mod dstorage;
 pub mod fidelityfx;
 #[cfg(windows)]
 pub mod dualsense;
+#[cfg(windows)]
 pub mod files;
 pub mod gameinput;
 pub mod kernel;
 #[cfg(windows)]
 pub mod lifecycle;
+// The macOS twins (the Mac version): the window over the Metal presenter,
+// the memory module over the mmap section.
+#[cfg(target_os = "macos")]
+pub mod macos_lifecycle;
+#[cfg(target_os = "macos")]
+pub mod macos_xmem;
 #[cfg(windows)]
 pub mod media;
 #[cfg(windows)]
@@ -37,6 +44,7 @@ pub mod xg;
 pub mod xgame;
 pub mod xgameruntime;
 pub mod xgamesave;
+#[cfg(windows)]
 pub mod xgameui;
 #[cfg(windows)]
 pub mod xmem;
@@ -77,6 +85,10 @@ pub(crate) fn all() -> Vec<HleModule> {
     all.push(rpcrt4::module());
     #[cfg(windows)]
     all.push(xmem::module());
+    #[cfg(target_os = "macos")]
+    all.push(macos_xmem::module());
+    #[cfg(target_os = "macos")]
+    all.push(macos_lifecycle::module());
     #[cfg(windows)]
     all.push(xsystem::module());
     #[cfg(windows)]

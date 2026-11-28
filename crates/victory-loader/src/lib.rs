@@ -23,7 +23,13 @@
 
 #[cfg(windows)]
 mod console_insn;
+#[cfg(windows)]
 mod crash;
+// The import-binding types both host stages share (portable).
+mod imports;
+// The macOS mapping stage (the Mac version's loader).
+#[cfg(target_os = "macos")]
+pub mod macos;
 #[cfg(windows)]
 pub mod descriptor_sites;
 pub mod frame_rate;
@@ -58,8 +64,14 @@ pub use stacks::{dump_stacks, dump_stacks_on_schedule};
 pub use profile::profile_on_schedule;
 #[cfg(windows)]
 pub use threads::{disable_thread_calls, set_before_thread_shutdown};
+pub use imports::{ImportSite, UnimplementedPolicy};
+#[cfg(target_os = "macos")]
+pub use macos::{
+    BindReport, LoadedImage, MissingImport, WithTitleDlls, load, load_title_dll, load_title_dlls,
+    log_crashes_to, report_crashes,
+};
 #[cfg(windows)]
-pub use thunks::{UnimplementedPolicy, unimplemented_call_count};
+pub use thunks::unimplemented_call_count;
 #[cfg(windows)]
 pub use windows::{
     BindReport, LoadedImage, MissingImport, WithTitleDlls, load, load_title_dll, load_title_dlls,

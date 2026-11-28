@@ -44,6 +44,19 @@ walkdir = "2.5.1"
 tempfile = "3.27.0"
 # Opus decoding for the console's audio decoder (BSD-3-Clause, pure Rust).
 opus-pure = "0.2.4"
+# The macOS host (the Metal back end, the window and the PE mapper).
+# Declared once here so every crate that reaches the host under
+# `cfg(target_os = "macos")` pins the same versions; they compile only for
+# the Apple targets, nothing else pulls them in.
+libc = "0.2.191"
+objc2 = "0.6.5"
+objc2-foundation = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-metal = "0.3.2"
+objc2-quartz-core = "0.3.2"
+objc2-app-kit = "0.3.2"
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

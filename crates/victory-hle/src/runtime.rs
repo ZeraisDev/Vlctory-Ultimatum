@@ -10,7 +10,16 @@ static MAIN_IMAGE_BASE: AtomicUsize = AtomicUsize::new(0);
 /// `GetModuleHandle(NULL)` and friends to return this, not our own exe.
 pub fn set_main_image(base: usize) {
     MAIN_IMAGE_BASE.store(base, Ordering::Release);
+    #[cfg(windows)]
     crate::image_watch::start(base);
+    #[cfg(target_os = "macos")]
+    {
+        let _ = base; // the remap watches are the Windows section's; the ledger has them
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = base;
+    }
 }
 
 pub fn main_image() -> Option<usize> {
@@ -194,6 +203,11 @@ pub fn title() -> Title {
 /// a desktop process waits in 15.6 ms ticks unless it asks for finer ones,
 /// and Windows 11 drops that request while the window is hidden unless the
 /// process opts out. Process-wide, for the whole run.
+/// The Windows-only shape of [`use_console_timers`]; on macOS the
+/// process's timers are already fine-grained and nothing is asked.
+#[cfg(not(windows))]
+pub fn console_timers_windows_only() {}
+
 #[cfg(windows)]
 pub fn use_console_timers() {
     use windows_sys::Win32::Media::timeBeginPeriod;

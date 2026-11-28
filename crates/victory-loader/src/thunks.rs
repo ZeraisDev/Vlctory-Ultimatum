@@ -23,25 +23,9 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::Threading::GetCurrentProcess;
 
-/// What an unimplemented import does when called.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum UnimplementedPolicy {
-    /// Log, break into an attached debugger, then abort. The default:
-    /// silently continuing usually crashes later and further from the cause.
-    #[default]
-    Trap,
-    /// Log once per import and return 0. Useful to push through bring-up.
-    ReturnZero,
-}
-
-/// Identifies one unresolved import. Leaked: lives as long as the process.
-#[derive(Debug)]
-pub struct ImportSite {
-    pub dll: String,
-    pub symbol: String,
-    pub policy: UnimplementedPolicy,
-    pub calls: AtomicU64,
-}
+// The site and policy types are the portable half (crate::imports), shared
+// with the macOS stage; this module emits their machine code.
+pub use crate::imports::{ImportSite, UnimplementedPolicy};
 
 static UNIMPLEMENTED_CALLS: AtomicU64 = AtomicU64::new(0);
 

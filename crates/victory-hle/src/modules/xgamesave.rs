@@ -1066,7 +1066,10 @@ mod tests {
     /// The saves after it must not fail for that: the newest version is the
     /// container whatever is left below it, and what is left goes at a
     /// later save.
+    // The share modes are Windows' (the saves open through the host's
+    // files module there); the portable logic has its own tests.
     #[test]
+    #[cfg(windows)]
     fn an_older_version_that_cannot_be_removed_does_not_fail_the_saves_after_it() {
         use std::os::windows::fs::OpenOptionsExt;
         let root = tempfile::tempdir().unwrap();
@@ -1452,6 +1455,7 @@ mod tests {
     /// Only `v<N>` as `commit` writes it is a version: `v01` and the like
     /// are neither read, counted nor removed (#870).
     #[test]
+    #[cfg(windows)] // the host files module and paths are Windows'
     fn a_noncanonical_folder_does_not_remove_a_committed_save() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
@@ -1471,6 +1475,7 @@ mod tests {
     /// a broken manifest) neither hides the committed save, nor removes it,
     /// nor blocks the next update, which goes above it.
     #[test]
+    #[cfg(windows)] // the host files module and paths are Windows'
     fn an_unreadable_newer_version_does_not_cost_the_save() {
         type Make = fn(&Path);
         let strays: [(&str, Make); 4] = [

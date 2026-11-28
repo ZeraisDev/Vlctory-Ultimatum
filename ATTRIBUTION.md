@@ -260,3 +260,16 @@ coherent base above, not copying blindly.
 - **ivall/xcl** and contributors (GPL-2.0-only): reference for how the same
   title behaves under another layer; fixes inspired by it were written anew
   in VIctory's code by fxceless.
+
+## The Mac version
+
+The macOS port (`metal` in `victory-gpu`, `emit::metal` in
+`victory-shader`, `macos` in `victory-loader`, the `macos_*` twins in
+`victory-hle`, and the run path's macOS arms) is this tree's own work,
+written for it; it takes no code from the community Mac ports of the
+title, which it credits as the prior art it learned the platform's
+shape from (their stack — CrossOver, Rosetta 2, D3DMetal over XCL — is
+described in `docs/macos-port.md` as the research it follows). Apple's
+objc2 Rust bindings (MIT/ORZC-1.0) carry the Metal and AppKit calls;
+they are dependencies, not vendored code. See
+[docs/macos-port.md](docs/macos-port.md) for the design and its ledger.

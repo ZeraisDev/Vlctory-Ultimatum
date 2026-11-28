@@ -652,6 +652,7 @@ extern "system" fn list_type(this: This) -> u32 {
     // SAFETY: `this` is one of our lists.
     unsafe { (*this.cast::<List>()).kind }
 }
+#[cfg_attr(not(windows), allow(unused_variables))]
 extern "system" fn close(this: This) -> HRESULT {
     let _called = crate::timeline::span("the title's Close");
     #[cfg(windows)]
@@ -775,6 +776,7 @@ const UAV_BARRIER: Barrier = Barrier {
 };
 
 /// Returns the console's barrier "actions" (none).
+#[cfg_attr(not(windows), allow(unused_variables))]
 extern "system" fn barrier(this: This, count: u32, barriers: *const Barrier) -> u32 {
     #[cfg(windows)]
     if let Some(list) = host_list(this)
@@ -1882,6 +1884,7 @@ extern "system" fn draw(_: This) {
 /// through the host's indirect execution (`State::execute_indirect`).
 /// shortcut: signatures that change root arguments are dropped (logged
 /// once per signature).
+#[cfg_attr(not(windows), allow(unused_variables, unused_mut))]
 extern "system" fn execute_indirect(
     this: This,
     signature: This,
@@ -1999,22 +2002,43 @@ impl ValueWait {
     }
 
     fn holds(&self) -> bool {
+        #[cfg(not(windows))]
+        let _ = self.wide;
+        #[allow(unused_variables)]
         let bytes = if self.wide { 8 } else { 4 };
         if self.address == 0 {
             return true;
         }
-        static ASK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        if *ASK.get_or_init(|| std::env::var_os("VICTORY_WAIT_ASK").is_some_and(|v| v == "1"))
-            && !crate::texture::committed(self.address as *const u8, bytes)
+        // The residency and read probes are the host's (the Windows
+        // host's mapped section); on macOS they are the registered
+        // reader's, and until one is registered the wait is met.
+        #[cfg(windows)]
         {
-            return true;
+            static ASK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            if *ASK.get_or_init(|| std::env::var_os("VICTORY_WAIT_ASK").is_some_and(|v| v == "1"))
+                && !crate::texture::committed(self.address as *const u8, bytes)
+            {
+                return true;
+            }
+            // The low `bytes` bytes; the rest stays zero.
+            let mut raw = [0u8; 8];
+            if !crate::host::read_into(self.address as *const u8, &mut raw[..bytes]) {
+                return true;
+            }
+            self.holds_for(u64::from_le_bytes(raw))
         }
-        // The low `bytes` bytes; the rest stays zero.
-        let mut raw = [0u8; 8];
-        if !crate::host::read_into(self.address as *const u8, &mut raw[..bytes]) {
-            return true;
+        #[cfg(target_os = "macos")]
+        {
+            let mut raw = [0u8; 8];
+            if !crate::metal::read_into(self.address as *const u8, &mut raw[..bytes]) {
+                return true;
+            }
+            self.holds_for(u64::from_le_bytes(raw))
         }
-        self.holds_for(u64::from_le_bytes(raw))
+        #[cfg(not(any(windows, target_os = "macos")))]
+        {
+            true
+        }
     }
 
     /// Where the value waited for is: address and bytes.

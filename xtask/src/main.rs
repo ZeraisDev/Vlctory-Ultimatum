@@ -35,6 +35,9 @@ enum Cmd {
         /// Off Windows, leave out the Windows type-check.
         #[arg(long)]
         no_windows_check: bool,
+        /// Leave out the macOS type-checks (the Mac version's).
+        #[arg(long)]
+        no_macos_check: bool,
     },
 }
 
@@ -42,7 +45,7 @@ fn main() -> Result<()> {
     let root = workspace_root();
     match Cli::parse().command {
         Cmd::Policy { staged } => policy::run(&root, staged),
-        Cmd::Ci { no_windows_check } => ci::run(&root, !no_windows_check),
+        Cmd::Ci { no_windows_check, no_macos_check } => ci::run(&root, !no_windows_check, !no_macos_check),
         Cmd::InstallHooks => {
             let status = Command::new("git")
                 .args(["config", "core.hooksPath", ".githooks"])

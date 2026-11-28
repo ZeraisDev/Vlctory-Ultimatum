@@ -266,6 +266,7 @@ pub(crate) fn pc_format(format: u32) -> u32 {
 /// shortcut: copies between such a target and a texture the title fills
 /// itself in the 16-bit format are skipped ([`stands_in`]); convert them
 /// if a pass turns out to need one.
+#[cfg_attr(not(windows), allow(unused_variables))]
 pub(crate) fn target_format(format: u32) -> u32 {
     const STAND_INS: [(u32, u32); 3] = [(86, 28), (115, 28), (67, 10)];
     let Some(i) = STAND_INS.iter().position(|&(f, _)| f == format) else {
@@ -632,6 +633,15 @@ pub(crate) const SRGB: [(u32, u32); 3] = [(29, 28), (91, 87), (93, 88)];
 /// typeless (see [`DEPTH_FORMATS`], [`SRGB`]): the title's own; `None` if
 /// the host copy is typed.
 pub(crate) fn view_format(this: This) -> Option<u32> {
+    // The host copy's typelessness is the Windows host's; on macOS the
+    // resources are Metal's own and typed, so the title's format stands.
+    #[cfg(not(windows))]
+    {
+        let _ = this;
+        None
+    }
+    #[cfg(windows)]
+    {
     // First: a view of no resource (a typed null view) has none.
     let host = host_resource(this)?;
     let own = pc_format(resource(this).desc.format);
@@ -639,6 +649,7 @@ pub(crate) fn view_format(this: This) -> Option<u32> {
     let format = unsafe { host.GetDesc() }.Format.0 as u32;
     // A stand-in target is typed.
     (format != own && format != target_format(own)).then_some(own)
+    }
 }
 
 /// Depth formats with their typeless family: depth textures that shaders

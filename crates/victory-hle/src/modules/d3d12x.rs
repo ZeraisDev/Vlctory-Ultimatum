@@ -17,16 +17,41 @@ extern "system" fn create_device(
     iid: *const Iid,
     out: *mut *const Object,
 ) -> HRESULT {
-    victory_gpu::resource::use_allocator(super::xmem::XMemAlloc, super::xmem::XMemFree);
-    victory_gpu::resource::use_page_mapper(super::xmem::map_alias);
-    victory_gpu::resource::use_many_page_mapper(super::xmem::map_aliases);
     #[cfg(windows)]
-    victory_gpu::on_failure(host_gpu_failed);
+    {
+        victory_gpu::resource::use_allocator(super::xmem::XMemAlloc, super::xmem::XMemFree);
+        victory_gpu::resource::use_page_mapper(super::xmem::map_alias);
+        victory_gpu::resource::use_many_page_mapper(super::xmem::map_aliases);
+        victory_gpu::on_failure(host_gpu_failed);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // The macOS memory module's allocator and reader (the section is
+        // reserved, the reader goes to the GPU side's waits).
+        let (alloc, free) = super::macos_xmem::allocator_pair();
+        victory_gpu::resource::use_allocator(alloc, free);
+        victory_gpu::on_failure(host_gpu_failed_macos);
+        // The presenter: the window the title's device creates is the
+        // Metal one (1920×1080, the console's shape; the title's own
+        // CreateWindowExW lands in the same presenter through
+        // `macos_lifecycle`).
+        if let Some(host) = victory_gpu::metal::host() {
+            let _ = victory_gpu::metal::make_presenter(host, 1920, 1080);
+        }
+    }
     device::create(adapter, parameters, iid, out)
 }
 
 /// A host GPU failure ends the run like a crash: reported to the crash log,
 /// then the process ends as the console ends a title.
+/// The macOS twin: a host GPU failure ends the run through the crash
+/// reporter and a `SIGABRT`-shaped exit (`metal_fail`'s report first).
+#[cfg(target_os = "macos")]
+fn host_gpu_failed_macos(what: &str) -> ! {
+    victory_loader::log_crashes_to(std::path::Path::new("/tmp"));
+    victory_gpu::metal_fail!("VIctory: host GPU failure: {what}")
+}
+
 #[cfg(windows)]
 fn host_gpu_failed(what: &str) -> ! {
     use windows_sys::Win32::System::Threading::{GetCurrentProcess, TerminateProcess};
@@ -45,7 +70,14 @@ pub fn precompile(container: &[u8]) -> Result<bool, String> {
     {
         victory_gpu::shader_cache::precompile(container)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = container;
+        // The MSL path compiles at pipeline creation (Metal's
+        // newLibraryWithSource); an ahead-of-time MSL cache is staged.
+        Err("the macOS pipeline compiles its MSL at creation; the ahead-of-time cache is staged".into())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = container;
         Err("no host".into())

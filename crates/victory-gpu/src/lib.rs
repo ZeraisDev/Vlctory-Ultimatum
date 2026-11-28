@@ -47,9 +47,21 @@ mod drvwatch;
 // build does not compile the module at all.
 #[cfg(all(windows, feature = "diagnostics"))]
 mod shot;
+// Windows-lineage and staged (dead until wired); the Windows crates it
+// reaches are Windows-only, so it compiles where it lives.
+#[cfg(windows)]
 mod queue2;
+// Windows-lineage and staged (dead until wired); the Windows crates it
+// reaches are Windows-only, so it compiles where it lives.
+#[cfg(windows)]
 mod plaincopy;
+// Windows-lineage and staged (dead until wired); the Windows crates it
+// reaches are Windows-only, so it compiles where it lives.
+#[cfg(windows)]
 mod cardmeter;
+// Windows-lineage and staged (dead until wired); the Windows crates it
+// reaches are Windows-only, so it compiles where it lives.
+#[cfg(windows)]
 mod backreads;
 // Staged: readout (Belobug's frame-rate text drawn into the picture) and
 // debug_hud (DexNom's two-line window HUD) came over as whole files whose
@@ -145,6 +157,13 @@ mod texback;
 
 #[cfg(windows)]
 pub use host::on_failure;
+
+// The macOS host (the Mac version): D3D12.X on Metal. `docs/macos-port.md`
+// explains the design and its ledger; the module's own docs start with it.
+#[cfg(target_os = "macos")]
+pub mod metal;
+#[cfg(target_os = "macos")]
+pub use metal::on_failure;
 
 /// Whether `switch` is on now, if it is one of those `VICTORY_AB` turns on and
 /// off while the title runs (`ab`).

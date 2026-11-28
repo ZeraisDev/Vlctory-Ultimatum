@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 
 use crate::{Console, Unimplemented};
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 const SKIP_CPU_CHECK_ENV: &str = "VICTORY_SKIP_CPU_CHECK";
 
 #[cfg(any(windows, test))]
@@ -33,6 +33,30 @@ fn check_cpu_features() -> Result<()> {
     let has_avx2 = true;
     let skip = std::env::var(SKIP_CPU_CHECK_ENV).ok();
     check_cpu_features_with(has_avx2, skip.as_deref())
+}
+
+/// The macOS twin: the same AVX2 requirement, with the platform named —
+/// an Intel Mac has AVX2; Apple silicon runs x86_64 code through Rosetta,
+/// which does not provide it (the title's Zen 2 code uses AVX2, and an
+/// AVX2-emulating path is the port's biggest open item).
+#[cfg(target_os = "macos")]
+fn check_cpu_features() -> Result<()> {
+    #[cfg(target_arch = "x86_64")]
+    let has_avx2 = std::arch::is_x86_feature_detected!("avx2");
+    #[cfg(not(target_arch = "x86_64"))]
+    let has_avx2 = false;
+    if !has_avx2 {
+        anyhow::bail!(
+            "the title's code requires AVX2, which this Mac does not provide: \
+             Apple silicon runs x86-64 through Rosetta 2, which has no AVX \
+             (an Intel Mac with AVX2 runs the title; the AVX2 path for Apple \
+             silicon is docs/macos-port.md's largest open item)"
+        );
+    }
+    if std::env::var(SKIP_CPU_CHECK_ENV).is_ok_and(|v| v == "1") {
+        return Ok(());
+    }
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -262,7 +286,6 @@ pub fn run(
     victory_loader::report_crashes();
     victory_loader::set_before_thread_shutdown(victory_hle::known_pipelines::flush);
     victory_loader::log_crashes_to(temp.with_file_name("crashes.log"));
-    victory_hle::runtime::use_console_timers();
     #[cfg(feature = "diagnostics")]
     diagnostics(&image, &cfg);
     let late = LateDlls {
@@ -412,15 +435,16 @@ fn poke(base: usize, size: usize) {
 }
 
 /// DLLs the host or our runtime provide are never taken from the title.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn title_dll(host: &victory_hle::HostPolicy, dll: &str) -> bool {
     !host.allows(dll) && !victory_hle::registry().iter().any(|m| m.serves(dll))
 }
 
 /// The DLLs among `imported` (the main image's static imports) that must
 /// come from the title's folder (`wanted`) but were not mapped from it:
+#[cfg(any(windows, target_os = "macos"))]
 /// none of their imports can be bound. Each named once, case ignored.
-#[cfg(any(windows, test))]
+#[cfg(any(windows, target_os = "macos", test))]
 fn absent_title_dlls(
     imported: &[&str],
     mapped: &[&str],
@@ -658,7 +682,168 @@ mod cpu_check_tests {
     }
 }
 
-#[cfg(not(windows))]
+/// The macOS run: the same pipeline as the Windows one, through the
+/// macOS mapping stage (`victory_loader::macos`) and the Metal host
+/// (`victory-gpu`'s `metal`). The Windows-only instruments — the binary
+/// patches (`write_sites`, the frame-rate sites), the drive mounts, the
+/// shader cache wiring, the late-DLL loader — are their own ledger items
+/// (`docs/macos-port.md`); what runs here is the loader → HLE → bind →
+/// execute pipeline and the Metal device, window and present behind the
+/// title's device creation.
+#[cfg(target_os = "macos")]
+pub fn run(
+    exe: &Path,
+    unimplemented: Unimplemented,
+    strict: bool,
+    execute: bool,
+    console: Console,
+    rays: crate::RayOptions,
+) -> Result<()> {
+    use std::sync::Arc;
+    use victory_hle::{HleResolver, HostPolicy};
+    use victory_loader::macos::{BindReport, WithTitleDlls};
+    use victory_loader::UnimplementedPolicy;
+
+    if execute {
+        check_cpu_features()?;
+    }
+    let cfg = victory_core::Config::load()?;
+    rays.apply(&cfg);
+    let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
+    let prepared = victory_loader::prepare(&original)?;
+    let hash = prepared.original_hash.to_hex();
+    match victory_game::identify(&hash) {
+        Some(build) => println!("build          {} ({hash})", build.label),
+        None => println!("build          unknown ({hash})"),
+    }
+
+    let images = cfg.cache_subdir("images")?;
+    let image = victory_loader::load(&prepared, &images)?;
+    // The program is mapped from the copy `load` wrote, as on Windows.
+    let image_name = prepared.file_name();
+    drop(prepared);
+    drop(original);
+    victory_hle::runtime::set_main_image(image.base());
+    victory_hle::runtime::set_image_path(image.base(), exe);
+    println!(
+        "mapped at      {:#x} (preferred {:#x})",
+        image.base(),
+        image.info().image_base
+    );
+    let resolver = HleResolver::new(if strict {
+        HostPolicy::none()
+    } else {
+        HostPolicy::default()
+    });
+    let wanted = |dll: &str| title_dll(&resolver.host, dll);
+    let title_dir = exe.parent().unwrap_or(Path::new("."));
+    let manifest =
+        std::fs::read_to_string(title_dir.join("MicrosoftGame.config")).unwrap_or_default();
+    let title = victory_hle::runtime::Title::from_manifest(&manifest);
+    let storage = cfg.data_subdir(&format!("{:08X}/storage", title.id))?;
+    println!(
+        "title          {:08X}, storage {} ({} MB)",
+        title.id,
+        storage.display(),
+        title.storage_bytes >> 20
+    );
+    victory_hle::runtime::set_title(victory_hle::runtime::Title { storage, ..title });
+    victory_hle::console::set(match console {
+        Console::SeriesX => victory_hle::console::Console::SeriesX,
+        Console::SeriesS => victory_hle::console::Console::SeriesS,
+    });
+    println!("console        {}", victory_hle::console::current().name());
+    let dlls = victory_loader::load_title_dlls(image.info(), title_dir, &images, &wanted)?;
+    for (name, dll) in &dlls {
+        println!("title dll      {name} at {:#x}", dll.base());
+        victory_hle::runtime::set_image_path(dll.base(), &title_dir.join(name));
+    }
+    let imported: Vec<&str> = image
+        .info()
+        .imports
+        .iter()
+        .map(|m| m.dll.as_str())
+        .collect();
+    let mapped: Vec<&str> = dlls.iter().map(|(name, _)| name.as_str()).collect();
+    let absent = absent_title_dlls(&imported, &mapped, &wanted);
+    if !absent.is_empty() {
+        let message = format!(
+            "{} not in {}, and neither the host nor VIctory provides {}: the package is \
+             incomplete; copy every file of the package next to the executable",
+            absent.join(", "),
+            title_dir.display(),
+            if absent.len() == 1 { "it" } else { "them" },
+        );
+        println!("missing dlls   {message}");
+        if execute && matches!(unimplemented, Unimplemented::Trap) {
+            anyhow::bail!(
+                "the title's own DLLs are missing: {message} (`--unimplemented zero` runs it anyway)"
+            );
+        }
+    }
+
+    let policy = match unimplemented {
+        Unimplemented::Trap => UnimplementedPolicy::Trap,
+        Unimplemented::Zero => UnimplementedPolicy::ReturnZero,
+    };
+    let with_dlls = WithTitleDlls {
+        inner: &resolver,
+        dlls: &dlls,
+    };
+    let show = |name: &str, report: BindReport| {
+        println!(
+            "bound          {name}: {} hle, {} host, {} title, {} missing",
+            report.hle,
+            report.host,
+            report.title,
+            report.missing.len()
+        );
+        for m in &report.missing {
+            println!("  missing      {}!{}", m.dll, m.symbol);
+        }
+    };
+    for (name, dll) in &dlls {
+        show(name, dll.bind_imports(&with_dlls, policy)?);
+    }
+    let exe_name = exe.file_name().unwrap_or_default().to_string_lossy();
+    show(&exe_name, image.bind_imports(&with_dlls, policy)?);
+    if !execute {
+        println!("not executing (pass --execute to start the title)");
+        return Ok(());
+    }
+    // The crash reporter names faults as image+rva (the Windows one walks
+    // stacks; Rosetta's unwinder does not read .pdata — the ledger has it).
+    victory_loader::log_crashes_to(&temp_dir_for(&cfg));
+    let images_for_crashes = vec![image.clone()];
+    victory_loader::report_crashes(images_for_crashes);
+    // The console's millisecond timers: the Windows module asks the
+    // process for them (timeBeginPeriod); macOS's timers are already at
+    // the granularity the title's waits want — nothing to ask for.
+    // The title-memory reader: the macOS section serves the GPU side's
+    // waits (the Windows host reads its own view).
+    victory_hle::modules::macos_xmem::wire_gpu_reader();
+    // SAFETY: imports are bound; from here on we run title code (an Intel
+    // Mac runs it natively; Apple silicon needs AVX2, which the CPU check
+    // above reports on).
+    let main = unsafe { Arc::new(image).spawn_main(dlls)? };
+    // The macOS entry thread runs the title's entry for its side effects;
+    // the console's exit-code channel is the runtime's own (staged with
+    // the CRT init work).
+    main.join()
+        .map_err(|_| anyhow::anyhow!("title main thread panicked"))?;
+    println!("title exited");
+    let _ = (image_name, execute);
+    Ok(())
+}
+
+/// Where the crash log goes (the run's data dir, as `crashes.log` on
+/// Windows; the tracing sink carries the lines).
+#[cfg(target_os = "macos")]
+fn temp_dir_for(cfg: &victory_core::Config) -> std::path::PathBuf {
+    cfg.data_subdir("crashes").unwrap_or_else(|_| std::env::temp_dir())
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn run(_: &Path, _: Unimplemented, _: bool, _: bool, _: Console, _: crate::RayOptions) -> Result<()> {
-    anyhow::bail!("running titles requires Windows")
+    anyhow::bail!("running titles requires Windows or macOS")
 }

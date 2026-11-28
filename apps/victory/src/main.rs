@@ -8,7 +8,9 @@ mod inspect;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod replay;
 mod run;
+#[cfg(windows)]
 mod shader;
+#[cfg(windows)]
 mod translate;
 #[cfg(windows)]
 mod warm;
@@ -124,6 +126,7 @@ enum Command {
     /// driver's cache on disk has them before a run needs one: once per change
     /// of the translator or the driver. Goes on where it was stopped.
     #[cfg(windows)]
+    #[cfg(windows)]
     Warm {
         #[command(flatten)]
         rays: RayOptions,
@@ -191,6 +194,17 @@ impl RayOptions {
         if self.no_rt { Some(false) } else if self.rt { Some(true) } else { preference }
     }
 
+    /// The macOS twin: the same env shape, before any threads exist.
+    #[cfg(target_os = "macos")]
+    fn apply(&self, cfg: &victory_core::Config) {
+        // SAFETY: the run path calls this before any threads exist.
+        unsafe {
+            if let Some(on) = self.selected(cfg.ray_tracing) {
+                std::env::set_var("VICTORY_RAY_TRACING", if on { "1" } else { "0" });
+            }
+        }
+    }
+
     #[cfg(windows)]
     fn apply(&self, cfg: &victory_core::Config) {
         if self.rt_static_bvh {
@@ -222,7 +236,10 @@ mod ray_cli_tests {
             for verb in ["run", "warm"] {
                 let args = ["victory", verb, "file"].into_iter().chain(mode.iter().copied());
                 let cli = Cli::try_parse_from(args).unwrap();
+                #[cfg(windows)]
                 let rays = match cli.command { Command::Run { rays, .. } | Command::Warm { rays, .. } => rays, _ => unreachable!() };
+                #[cfg(not(windows))]
+                let rays = match cli.command { Command::Run { rays, .. } => rays, _ => unreachable!() };
                 assert_eq!(rays.selected(Some(true)), expected);
             }
         }
@@ -266,7 +283,16 @@ fn main() -> Result<()> {
             paths,
             verbose,
             disasm,
-        } => shader::run(paths, verbose || disasm, disasm),
+        } => {
+            #[cfg(windows)]
+            let result = shader::run(paths, verbose || disasm, disasm);
+            #[cfg(not(windows))]
+            let result: Result<()> = {
+                let _ = (&paths, verbose, disasm);
+                Err(anyhow::anyhow!("shaderinfo's host side needs Windows (the MSL-side tool is staged)"))
+            };
+            result
+        }
         Command::Translate {
             paths,
             validate,
@@ -275,21 +301,37 @@ fn main() -> Result<()> {
             jobs,
             warm,
         } => {
-            // `VICTORY_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
-            if let Some(n) = std::env::var("VICTORY_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
-                victory_shader::emit::set_view_heap_limit(n);
+            #[cfg(windows)]
+            {
+                // `VICTORY_VIEW_LIMIT=<null slot>`: translate as on a host whose view heap is capped
+                if let Some(n) = std::env::var("VICTORY_VIEW_LIMIT").ok().and_then(|v| v.parse().ok()) {
+                    victory_shader::emit::set_view_heap_limit(n);
+                }
+                let wave = translate::host_wave::select(
+                    std::env::var("VICTORY_HOST_WAVE").ok().as_deref(),
+                    std::env::var("VICTORY_HOST_MAX_WAVE").ok().as_deref(),
+                    |message| eprintln!("{message}"),
+                );
+                if let Some(file) = warm {
+                    return translate::warm(paths, &file, jobs, wave);
+                }
+                translate::run(paths, validate, pipelines, list, jobs, wave)
             }
-            let wave = translate::host_wave::select(
-                std::env::var("VICTORY_HOST_WAVE").ok().as_deref(),
-                std::env::var("VICTORY_HOST_MAX_WAVE").ok().as_deref(),
-                |message| eprintln!("{message}"),
-            );
-            if let Some(file) = warm {
-                return translate::warm(paths, &file, jobs, wave);
+            #[cfg(not(windows))]
+            {
+                let _ = (&paths, validate, pipelines, list, jobs, warm);
+                anyhow::bail!("the DXIL translate tool needs Windows (the MSL emitter runs in the GPU host)")
             }
-            translate::run(paths, validate, pipelines, list, jobs, wave)
         }
-        Command::Shaders { rays, paths, jobs, list } => translate::precompile(paths, jobs, list, rays),
+        Command::Shaders { rays, paths, jobs, list } => {
+            #[cfg(windows)]
+            return translate::precompile(paths, jobs, list, rays);
+            #[cfg(not(windows))]
+            {
+                let _ = (&rays, &paths, jobs, list);
+                anyhow::bail!("precompiling shaders needs Windows (the MSL cache is staged)")
+            }
+        }
         #[cfg(windows)]
         Command::Warm { rays: _, jobs, limit, again, used, these } => warm::run(jobs, limit, again, used, these),
         Command::Run {

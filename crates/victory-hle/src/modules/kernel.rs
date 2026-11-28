@@ -481,8 +481,25 @@ pub extern "system" fn SetThreadPriority(thread: *mut c_void, priority: i32) -> 
     let as_set = *AS_SET
         .get_or_init(|| std::env::var_os("VICTORY_TITLE_PRIORITIES").is_some_and(|v| v == "0"));
     let priority = if as_set { priority } else { title_priority(priority) };
-    // SAFETY: the title passes a thread handle.
-    unsafe { windows_sys::Win32::System::Threading::SetThreadPriority(thread, priority) }
+    #[cfg(windows)]
+    {
+        // SAFETY: the title passes a thread handle.
+        unsafe { windows_sys::Win32::System::Threading::SetThreadPriority(thread, priority) }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // A macOS run is one process under Rosetta; the title's
+        // priorities map to its own (a console priority floor, not a
+        // per-thread one), so the ask is recorded and the thread's
+        // process-wide shape is the run path's business.
+        let _ = (thread, priority);
+        1
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (thread, priority);
+        1
+    }
 }
 
 pub(crate) fn module() -> HleModule {
@@ -857,6 +874,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)] // the host files module and paths are Windows'
     fn title_images_report_their_original_path() {
         let base = 0x7000_0000_0000;
         runtime::set_image_path(base, std::path::Path::new(r"C:\title\game.exe"));
@@ -875,6 +893,7 @@ mod tests {
         assert_eq!(&small, &[b'C', b':', b'\\', 0]);
     }
 
+    #[cfg(windows)]
     fn w(text: &str) -> Vec<u16> {
         text.encode_utf16().chain(Some(0)).collect()
     }
@@ -915,6 +934,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(windows)] // the host files module and paths are Windows'
     fn title_dlls_and_pseudo_modules_are_found_by_name() {
         let base = 0x7100_0000_0000usize;
         runtime::set_image_path(base, std::path::Path::new(r"C:\title\Mapped.dll"));

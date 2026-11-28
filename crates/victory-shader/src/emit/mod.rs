@@ -91,6 +91,9 @@ mod intersect_tests;
 #[cfg(all(windows, any(test, feature = "host")))]
 pub mod host;
 mod lower;
+// The MSL emitter (the Mac version's shader target): pure, tested on any
+// host, and the macOS pipeline path's source of shaders.
+pub mod metal;
 mod own_bits;
 #[cfg(all(test, windows))]
 mod permlane_tests;

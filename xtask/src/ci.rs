@@ -22,6 +22,8 @@ pub const PORTABLE: &[&str] = &[
 ];
 
 const WINDOWS: &str = "x86_64-pc-windows-msvc";
+const MACOS_ARM64: &str = "aarch64-apple-darwin";
+const MACOS_X64: &str = "x86_64-apple-darwin";
 
 struct Step {
     what: &'static str,
@@ -38,7 +40,7 @@ fn step(what: &'static str, args: &[&str]) -> Step {
 }
 
 /// What `cargo xtask ci` runs here, in order.
-fn steps(windows_host: bool, windows_check: bool) -> Vec<Step> {
+fn steps(windows_host: bool, windows_check: bool, macos_check: bool) -> Vec<Step> {
     let clippy = ["clippy", "--all-targets", "--locked"];
     let deny = ["--", "-D", "warnings"];
     let cat = |parts: &[&[&str]]| -> Vec<String> {
@@ -75,6 +77,19 @@ fn steps(windows_host: bool, windows_check: bool) -> Vec<Step> {
             env: vec![],
         },
     ];
+    if macos_check {
+        // The Mac version (the Metal host, the macOS loader and HLE):
+        // type-checked for both Apple targets, no linking (no macOS SDK
+        // on this host), as the Windows check does.
+        let pure = vec![("CARGO_FEATURE_PURE", "1")];
+        for target in [MACOS_ARM64, MACOS_X64] {
+            steps.push(Step {
+                what: "clippy (workspace, macOS target, no linking)",
+                args: cat(&[&clippy, &["--workspace", "--target", target], &deny]),
+                env: pure.clone(),
+            });
+        }
+    }
     if windows_check {
         // blake3's build script compiles C and assembly for the target,
         // which needs MSVC's tools; its portable Rust code type-checks the
@@ -98,9 +113,9 @@ fn steps(windows_host: bool, windows_check: bool) -> Vec<Step> {
     steps
 }
 
-pub fn run(root: &Path, windows_check: bool) -> Result<()> {
+pub fn run(root: &Path, windows_check: bool, macos_check: bool) -> Result<()> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    for s in steps(cfg!(windows), windows_check) {
+    for s in steps(cfg!(windows), windows_check, macos_check) {
         println!("== {}: cargo {}", s.what, s.args.join(" "));
         let status = Command::new(&cargo)
             .args(&s.args)
@@ -142,27 +157,37 @@ mod tests {
 
     #[test]
     fn steps_follow_the_jobs() {
-        let args = |windows_host, windows_check| -> Vec<String> {
-            steps(windows_host, windows_check)
+        let args = |windows_host, windows_check, macos_check| -> Vec<String> {
+            steps(windows_host, windows_check, macos_check)
                 .iter()
                 .map(|s| s.args.join(" "))
                 .collect()
         };
-        let windows = args(true, true);
+        let windows = args(true, true, false);
         assert_eq!(windows.len(), 3);
         assert!(windows[1].contains("--all-features"));
-        let linux = args(false, false);
+        let linux = args(false, false, false);
         assert_eq!(linux.len(), 2);
         assert!(linux[0].starts_with("clippy --all-targets --locked -p victory-core"));
         assert!(linux[1].starts_with("test --locked -p victory-core"));
-        let cross = steps(false, true);
-        assert_eq!(cross.len(), 4);
+        // The portable steps, then the macOS checks (the Mac version's
+        // targets), then the Windows ones — each cross-target step pure.
+        let cross = steps(false, true, true);
+        assert_eq!(cross.len(), 6);
         assert!(
-            cross[2]
+            cross[2].args.join(" ").contains("--target aarch64-apple-darwin")
+                && cross[2].env == [("CARGO_FEATURE_PURE", "1")]
+        );
+        assert!(
+            cross[3].args.join(" ").contains("--target x86_64-apple-darwin")
+                && cross[3].env == [("CARGO_FEATURE_PURE", "1")]
+        );
+        assert!(
+            cross[4]
                 .args
                 .join(" ")
                 .contains("--target x86_64-pc-windows-msvc")
         );
-        assert_eq!(cross[2].env, [("CARGO_FEATURE_PURE", "1")]);
+        assert_eq!(cross[4].env, [("CARGO_FEATURE_PURE", "1")]);
     }
 }
